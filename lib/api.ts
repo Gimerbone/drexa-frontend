@@ -42,7 +42,13 @@ async function request<T>(path: string, init: ApiRequestInit = {}): Promise<T> {
 
   // Silent refresh: swap the session cookie and replay the original request once.
   if (retryOnUnauthorized && res.status === 401) {
-    const refreshed = await fetch(apiUrl('/auth/refresh'), { method: 'POST', credentials: 'include' })
+    const refreshed = await fetch(apiUrl('/auth/refresh'), { 
+      method: 'POST', 
+      credentials: 'include',
+      headers: {
+        "ngrok-skip-browser-warning": "true"
+      }
+    })
     if (refreshed.ok) {
       res = await fetch(apiUrl(path), {
         ...opts,

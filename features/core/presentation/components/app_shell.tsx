@@ -146,22 +146,17 @@ export function TopNav() {
   const [lastOpen, setLastOpen] = useState<string | null>(null);
   const [scrolled, setScrolled] = useState(false);
   const [indicator, setIndicator] = useState({ left: 0, opacity: 0 });
-  const [authed, setAuthed] = useState<boolean | null>(null);
   const navRef = React.useRef<HTMLElement>(null);
   const pathname = usePathname();
   const router = useRouter();
+
+  const { user, loading } = useUser();
+  const authed = !!user;
 
   useEffect(() => {
     const onS = () => setScrolled(window.scrollY > 8);
     window.addEventListener("scroll", onS); return () => window.removeEventListener("scroll", onS);
   }, []);
-
-  useEffect(() => {
-    // Check if the user is authenticated by attempting a silent refresh
-    api.post("/auth/refresh", undefined, { retryOnUnauthorized: false })
-      .then(() => setAuthed(true))
-      .catch(() => setAuthed(false));
-  }, [pathname]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -183,7 +178,6 @@ export function TopNav() {
   const onLogout = async () => { 
     await api.post("/auth/logout").catch(() => {}); 
     clearUserCache();
-    setAuthed(false); 
     router.replace("/login"); 
   };
 
@@ -223,7 +217,9 @@ export function TopNav() {
           />
         </nav>
         <div style={{ flex: 1 }} />
-        {authed ? (
+        {loading ? (
+          <div style={{ width: 156, height: 42 }} /> // Placeholder during initial auth check
+        ) : authed ? (
           <>
             <Link href="/wallet" className="nav-ghost" title="Deposit" style={{ display: "flex", alignItems: "center", gap: 7, height: 42, padding: "0 16px", borderRadius: "var(--r-pill)", border: "1px solid var(--border)", background: "transparent", color: "var(--text)", font: "600 13.5px var(--font)", cursor: "pointer", textDecoration: "none", marginRight: 4 }}><Icon name="deposit" size={16} color="var(--text-2)" />Deposit</Link>
             <AccountMenu onLogout={onLogout} />

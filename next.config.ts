@@ -4,6 +4,7 @@ const apiBaseUrl = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:80
 
 const nextConfig: NextConfig = {
   /* config options here */
+  output: 'standalone',
   reactCompiler: true,
   // Pin the workspace root to this folder. Otherwise Next walks up the tree
   // looking for a lockfile and can pick a stray one in a parent dir (e.g. an

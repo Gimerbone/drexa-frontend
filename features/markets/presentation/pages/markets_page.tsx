@@ -6,20 +6,14 @@ import { useRouter } from "next/navigation";
 import { AppShell } from "@/features/core/presentation/components/app_shell";
 import {
   Icon, Container, CoinBadge, Delta, DeltaPill, Sparkline,
-  fUSD, fCompact, rng, series,
+  fUSD, fCompact, rng, series, COINS
 } from "@/features/core/presentation/components/drexa_kit";
 import { useMarketStream } from "@/features/core/presentation/hooks/use_market_stream";
 import { useScrollReveal } from "@/features/core/presentation/hooks/use_scroll_reveal";
 
-const MK_RAW = [
-  { sym: "BTC", name: "Bitcoin",   price: 64182.50, ch: 2.41,  vol: 1284.3e6, mcap: 1264e9, seed: 7 },
-  { sym: "ETH", name: "Ethereum",  price: 3108.74,  ch: -1.08, vol: 842.1e6,  mcap: 373e9,  seed: 13 },
-  { sym: "BNB", name: "BNB",       price: 592.16,   ch: 0.84,  vol: 230.4e6,  mcap: 87e9,   seed: 29 },
-  { sym: "SOL", name: "Solana",    price: 148.20,   ch: 5.62,  vol: 410.7e6,  mcap: 68e9,   seed: 21 },
-  { sym: "USDT",name: "Tether",    price: 1.00,     ch: 0.00,  vol: 45000e6,  mcap: 110e9,  seed: 99 },
-];
 interface MKCoin { sym: string; name: string; price: number; ch: number; vol: number; mcap: number; seed: number; ch1h: number; ch7d: number; spark: number[]; }
-const MK: MKCoin[] = MK_RAW.map(c => {
+
+const MK: MKCoin[] = COINS.map(c => {
   const r = rng(c.seed * 3 + 1);
   return { ...c, ch1h: +(c.ch * 0.16 + (r() - 0.5) * 0.6).toFixed(2), ch7d: +(c.ch * 2.3 + (r() - 0.5) * 6).toFixed(2), spark: series(c.seed, 32, 0.05, c.price) };
 });
@@ -162,14 +156,20 @@ export function MarketsPage() {
                   <td style={{ textAlign: "right", padding: "14px 24px", font: "500 14px var(--mono)", color: "var(--text-2)", fontVariantNumeric: "tabular-nums" }}>{fCompact(c.mcap)}</td>
                   <td style={{ textAlign: "right", padding: "14px 24px", font: "500 14px var(--mono)", color: "var(--text-2)", fontVariantNumeric: "tabular-nums" }}>{fCompact(c.vol)}</td>
                   <td style={{ textAlign: "right", padding: "14px 24px" }}><div style={{ display: "flex", justifyContent: "flex-end" }}><Sparkline data={c.spark} up={c.ch7d >= 0} w={108} h={36} /></div></td>
-                  <td style={{ textAlign: "right", padding: "14px 24px" }}><button onClick={() => router.push("/trade?sym=" + c.sym)} className="trade-btn">Trade</button></td>
+                  <td style={{ textAlign: "right", padding: "14px 24px" }}>
+                    {c.sym === 'USDT' ? (
+                      <button disabled className="trade-btn" style={{ opacity: 0.3, cursor: "not-allowed" }}>Trade</button>
+                    ) : (
+                      <button onClick={() => router.push("/trade?sym=" + c.sym)} className="trade-btn">Trade</button>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
           <div style={{ display: "flex", alignItems: "center", padding: "16px 24px", borderTop: "1px solid var(--border)" }}>
             <span style={{ font: "500 13px var(--font)", color: "var(--text-3)" }}>
-              Showing all 5 assets
+              Showing all {rows.length} assets
             </span>
           </div>
         </div>

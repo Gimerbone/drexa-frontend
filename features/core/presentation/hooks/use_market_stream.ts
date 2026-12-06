@@ -22,6 +22,7 @@ export interface OrderBook {
 // Module-level state for singleton WebSocket
 let sharedWs: WebSocket | null = null;
 let reconnectTimeout: NodeJS.Timeout | null = null;
+let pingInterval: NodeJS.Timeout | null = null;
 let reconnectAttempts = 0;
 let sharedTickers: Record<string, TickerData> = {};
 let sharedOrderbooks: Record<string, OrderBook> = {};
@@ -56,6 +57,14 @@ function connectWebSocket() {
     reconnectAttempts = 0;
     notifyStatusSubscribers();
     console.log('Connected to market stream');
+    
+    // Start ping interval to keep connection alive
+    if (pingInterval) clearInterval(pingInterval);
+    pingInterval = setInterval(() => {
+      if (sharedWs?.readyState === WebSocket.OPEN) {
+        sharedWs.send(JSON.stringify({ type: 'ping' }));
+      }
+    }, 15000);
   };
 
   sharedWs.onmessage = (event) => {
@@ -124,6 +133,7 @@ function connectWebSocket() {
   };
 
   sharedWs.onclose = (event) => {
+    if (pingInterval) clearInterval(pingInterval);
     sharedIsConnected = false;
     sharedWs = null;
     notifyStatusSubscribers();
@@ -144,6 +154,10 @@ function disconnectWebSocket() {
   if (reconnectTimeout) {
     clearTimeout(reconnectTimeout);
     reconnectTimeout = null;
+  }
+  if (pingInterval) {
+    clearInterval(pingInterval);
+    pingInterval = null;
   }
   if (sharedWs) {
     sharedWs.onopen = null;
