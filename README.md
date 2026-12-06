@@ -1,131 +1,113 @@
 # Drexa — Frontend
 
-A modern crypto spot trading platform built with Next.js 16, React 19, and TypeScript.
+Web client for the Drexa crypto spot exchange, built with Next.js 16, React 19 and TypeScript.
+It talks to the Go API in `../drexa-backend`.
+
+Developer context (architecture, conventions, known gaps): [`CLAUDE.md`](CLAUDE.md).
 
 ---
 
-## Overview
+## Features
 
-Drexa is a frontend for a crypto trading application focused exclusively on **spot trading** (not futures or derivatives). It provides:
+- Email/password and Google sign-in, handled by the Go API with HttpOnly cookie sessions
+- Multi-step registration with KYC steps (details, ID, face, PIN)
+- Markets list and per-asset pages with live candlestick charts
+- Spot trading: order form, live order book over WebSocket, open orders and history
+- Wallet: Stripe card deposits, per-user crypto deposit addresses, withdrawals
+- P2P marketplace: ads, orders, mark paid, release, cancel, disputes
+- Portfolio and profile
 
-- Multi-step user registration with KYC (identity & face verification)
-- Email/password and Google OAuth authentication via Firebase
-- Live market data browsing and per-asset detail pages
-- A trading interface with candlestick charts and order panels
-- Portfolio dashboard with holdings, PnL, and balance history
-- Order management (active orders, history, fills)
-- Wallet with fiat on-ramp (card, bank transfer, Apple/Google Pay) and crypto deposit addresses
+Spot trading only — no futures, margin or derivatives.
 
 ---
 
-## Tech Stack
+## Tech stack
 
 | Category | Technology |
 |---|---|
-| Framework | Next.js 16.2.4 (App Router, React Compiler) |
+| Framework | Next.js 16 (App Router, React Compiler, standalone output) |
 | UI | React 19, TypeScript 5 |
 | Styling | Tailwind CSS 4, shadcn/ui, Radix UI |
-| Animations | Motion (Framer Motion) |
-| Icons | Lucide React |
+| Data | `lib/api.ts` fetch wrapper, TanStack Query |
 | Forms | React Hook Form + Zod |
-| Authentication | Firebase (email/password & Google OAuth) |
-| Backend | Go REST API at `http://localhost:8080` |
-| Date handling | date-fns, react-day-picker |
+| Payments | Stripe.js / React Stripe |
+| Google sign-in | `@react-oauth/google` |
+| Market data | Go API WebSocket + Binance public data API |
+| Animations / icons | Motion, Lucide React |
 
 ---
 
-## Project Structure
+## Project structure
 
 ```
-drexa-frontend/
-├── app/                        # Next.js App Router
-│   ├── layout.tsx              # Root layout (Geist fonts)
-│   ├── page.tsx                # Redirects to /home
-│   ├── globals.css             # Design tokens & CSS variables
-│   ├── home/                   # Home dashboard
-│   ├── login/                  # Login page
-│   ├── forgot_password/        # Password reset
-│   ├── register/               # Multi-step registration
-│   │   ├── page.tsx            # Step 1: account creation
-│   │   ├── details/            # Step 2: personal info
-│   │   ├── identity/           # Step 3: ID document upload (KYC)
-│   │   ├── face/               # Step 4: face verification
-│   │   ├── pin/                # Step 5: security PIN setup
-│   │   └── complete/           # Step 6: confirmation
-│   ├── markets/
-│   │   ├── page.tsx            # All assets listing
-│   │   └── [sym]/page.tsx      # Individual asset detail
-│   ├── trade/                  # Trading interface
-│   ├── portfolio/              # Portfolio dashboard
-│   ├── orders/                 # Active & historical orders
-│   └── wallet/                 # Deposits & withdrawals
-│
-├── features/                   # Feature modules (clean architecture)
-│   ├── auth/
-│   │   └── presentation/
-│   │       ├── hooks/          # useEmailAuth, useGoogleAuth, useRegister
-│   │       └── pages/          # Auth page components
-│   ├── core/
-│   │   ├── domain/
-│   │   │   ├── model/          # Shared data models (CoinData, Holding, etc.)
-│   │   │   └── data/           # mock_data.ts, trading_utils.ts
-│   │   ├── presentation/
-│   │   │   └── components/     # TopNav, TradingLayout, primitives
-│   │   └── store/              # firebase.ts
-│   ├── home/
-│   ├── markets/
-│   ├── trade/
-│   ├── portfolio/
-│   ├── orders/
-│   └── wallet/
-│
-├── components/
-│   └── ui/                     # shadcn/ui components
-│
-├── lib/
-│   └── utils.ts                # cn() Tailwind class utility
-│
-└── public/
-    └── assets/                 # SVGs, logos, icons
+app/            thin route files (login, register/*, home, markets, markets/[sym], trade,
+                orders, portfolio, wallet, p2p, profile, forgot_password, verify/done)
+features/       one folder per feature: domain models + presentation (pages, hooks, components)
+components/ui/  shadcn/ui components
+lib/            api.ts (Go API client), binance.ts (candles), utils.ts (cn helper)
+k8s/            Kubernetes manifests for AKS
+public/         static assets
 ```
+
+`app/**/page.tsx` files only render the matching `features/*/presentation/pages/*` component.
 
 ---
 
-## Architecture
+## Getting started
 
-The project follows a **clean architecture** pattern per feature:
+**Prerequisites:** Node.js 20.9+, npm, and the Go API running on `http://localhost:8080`.
 
-```
-features/<name>/
-  domain/
-    model/     ← data types and interfaces
-    data/      ← mock data and utilities
-  presentation/
-    pages/     ← Next.js page components
-    hooks/     ← business logic hooks
-    components/ ← UI components specific to this feature
+```bash
+npm install
+cp .env-example .env      # set the API URL, Stripe publishable key, Google client ID
+npm run dev               # http://localhost:3000
 ```
 
-`app/` contains only thin route files that delegate to the corresponding `features/*/presentation/pages/` component.
+Other scripts: `npm run build`, `npm run start`, `npm run lint`.
+
+The API sets `Secure; SameSite=None` cookies. Make sure `http://localhost:3000` is in the
+backend's `CORS_ALLOWED_ORIGINS`.
 
 ---
 
-## Authentication Flow
+## Environment variables
 
-1. User signs in via Firebase (email/password or Google popup)
-2. Firebase issues an ID token
-3. Frontend exchanges the token with the Go backend:
-   - `POST /api/v1/auth/login` — email login
-   - `POST /api/v1/auth/google` — Google login
-   - `POST /api/v1/auth/register` — registration + OTP
-4. Backend returns an access token + refresh token, stored in `localStorage`
-5. Firebase session is signed out (Firebase is auth-only, not session-persistent)
+All of them are public and **inlined at build time**. Changing one requires a rebuild.
+
+| Variable | Description |
+|---|---|
+| `NEXT_PUBLIC_API_URL` | Go API base incl. `/api/v1` (the WebSocket URL is derived from it) |
+| `NEXT_PUBLIC_API_BASE_URL` | Go API origin, used by the `/api/*` rewrite in `next.config.ts` |
+| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Stripe publishable key |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Google OAuth client ID |
+| `NEXT_PUBLIC_BINANCE_REST_URL` / `_WS_URL` | Optional overrides for candlestick sources |
 
 ---
 
-## Design System
+## Docker & deployment
 
-Defined via CSS custom properties in [app/globals.css](app/globals.css):
+```bash
+docker build \
+  --build-arg NEXT_PUBLIC_API_URL=https://api.example.com/api/v1 \
+  --build-arg NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_... \
+  --build-arg NEXT_PUBLIC_GOOGLE_CLIENT_ID=... \
+  -t drexa-frontend .
+```
+
+`docker compose up --build` reads these from `.env` automatically.
+
+Production runs at https://drexa.tokodoni.com on Azure (AKS, australiaeast):
+- `.github/workflows/deploy-aks.yml` runs on every push to `master`. It builds an ARM64 image on
+  a GitHub ARM runner, pushes it to Azure Container Registry and applies `k8s/`.
+- The ingress (Traefik) and Let's Encrypt certificates are shared with the API and live in
+  `../drexa-backend/k8s/edge/`.
+- The full setup runbook is in `../drexa-backend/k8s/README.md`.
+
+---
+
+## Design system
+
+CSS custom properties are defined in [app/globals.css](app/globals.css):
 
 | Token | Value | Usage |
 |---|---|---|
@@ -136,71 +118,13 @@ Defined via CSS custom properties in [app/globals.css](app/globals.css):
 | `--up` | `#00FFA3` | Price gains |
 | `--down` | `#FF4D4D` | Price losses |
 
-**Fonts:** Manrope (sans-serif) + Inter (monospace)
-
 ---
 
-## Core Domain Models
+## Status
 
-Defined in [features/core/domain/model/coin.ts](features/core/domain/model/coin.ts):
-
-- `CoinData` — symbol, name, price, 24h change, volume, market cap, sparkline
-- `Holding` — user's asset quantity and average cost
-- `HoldingRow` — holding enriched with current price, value, and PnL
-- `OpenOrder` — active buy/sell orders
-- `HistoryOrder` — completed orders with fill details
-- `Activity` — deposit/withdrawal records
-- `PortfolioTotals` — aggregated portfolio metrics
-
----
-
-## Getting Started
-
-**Prerequisites:** Node.js 20+, npm
-
-```bash
-# Install dependencies
-npm install
-
-# Set up environment variables
-cp .env.example .env
-# Fill in Firebase config values (NEXT_PUBLIC_FIREBASE_*)
-
-# Start development server
-npm run dev
-```
-
-The app runs at `http://localhost:3000`. It expects the Go backend at `http://localhost:8080`.
-
-**Other scripts:**
-
-```bash
-npm run build    # Production build
-npm run start    # Start production server
-npm run lint     # Run ESLint
-```
-
----
-
-## Environment Variables
-
-| Variable | Description |
-|---|---|
-| `NEXT_PUBLIC_FIREBASE_API_KEY` | Firebase project API key |
-| `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` | Firebase auth domain |
-| `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | Firebase project ID |
-| `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET` | Firebase storage bucket |
-| `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID` | Firebase messaging sender ID |
-| `NEXT_PUBLIC_FIREBASE_APP_ID` | Firebase app ID |
-
----
-
-## Notes
-
-- Currently uses **mock data** for market prices, portfolio, and orders — backend integration is in progress.
-- Spot trading only — no futures, margin, or derivatives.
-- KYC (identity + face verification) is implemented in the registration flow.
-- The React Compiler is enabled in `next.config.ts` for automatic memoization optimizations.
+Some screens still use mock data: home, asset detail, orders page and the withdraw panel.
+Registration OTP, password reset and Didit KYC call API routes that don't exist yet.
+See **Known gaps** in `CLAUDE.md`.
 
 ---
 

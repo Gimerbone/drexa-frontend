@@ -1,0 +1,65 @@
+name: Build and Deploy to AKS
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+# Repository variables (Settings → Secrets and variables → Actions → Variables):
+#   AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID,
+#   AKS_RESOURCE_GROUP, AKS_CLUSTER, ACR_NAME  (same as the backend repo; federated
+#   credential subject repo:<owner>/drexa-frontend:environment:production)
+#   NEXT_PUBLIC_API_URL                 https://api-drexa.tokodoni.com/api/v1
+#   NEXT_PUBLIC_API_BASE_URL            https://api-drexa.tokodoni.com
+#   NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY  pk_test_… / pk_live_…
+#   NEXT_PUBLIC_GOOGLE_CLIENT_ID
+# NEXT_PUBLIC_* values are compiled into the browser bundle: public by design.
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-frontend
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # The AKS node is ARM64; build natively on GitHub's ARM runner.
+    runs-on: ubuntu-24.04-arm
+    environment: production
+    env:
+      IMAGE: ${{ vars.ACR_NAME }}.azurecr.io/frontend:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build and push image
+        run: |
+          az acr login --name "${{ vars.ACR_NAME }}"
+          docker build \
+            --build-arg NEXT_PUBLIC_API_URL="${{ vars.NEXT_PUBLIC_API_URL }}" \
+            --build-arg NEXT_PUBLIC_API_BASE_URL="${{ vars.NEXT_PUBLIC_API_BASE_URL }}" \
+            --build-arg NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY="${{ vars.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY }}" \
+            --build-arg NEXT_PUBLIC_GOOGLE_CLIENT_ID="${{ vars.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}" \
+            -t "$IMAGE" .
+          docker push "$IMAGE"
+
+      - uses: azure/setup-kubectl@v5   # the ARM runner image has no kubectl
+
+      - uses: azure/aks-set-context@v5
+        with:
+          resource-group: ${{ vars.AKS_RESOURCE_GROUP }}
+          cluster-name: ${{ vars.AKS_CLUSTER }}
+
+      - name: Deploy
+        run: |
+          sed -i "s|newTag: .*|newTag: ${GITHUB_SHA}|" k8s/kustomization.yaml
+          kubectl apply -k k8s
+          kubectl -n drexa rollout status deployment/drexa-frontend --timeout=5m

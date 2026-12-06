@@ -77,7 +77,7 @@ function HoldingsTable({ rows, setTab }: { rows: HoldingRow[]; setTab: (tab: Wal
                       <>
                         <button onClick={() => setTab('deposit')} style={miniBtn}>Deposit</button>
                         <button onClick={() => setTab('withdraw')} style={miniBtn}>Withdraw</button>
-                        <button onClick={() => router.push('/trade')} style={miniBtn}>Trade</button>
+                        <button disabled style={{ ...miniBtn, opacity: 0.3, cursor: 'not-allowed' }}>Trade</button>
                       </>
                     ) : (
                       <>

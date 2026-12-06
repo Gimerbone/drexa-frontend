@@ -9,6 +9,7 @@ import {
   Icon, Card, Container, CoinBadge, Delta, DeltaPill, Sparkline, AreaChart,
   COINS, COIN, fUSD, fCompact, series,
 } from "@/features/core/presentation/components/drexa_kit";
+import { useMarketStream } from "@/features/core/presentation/hooks/use_market_stream";
 import { useScrollReveal } from "@/features/core/presentation/hooks/use_scroll_reveal";
 
 const thL: CSSProperties = { textAlign: "left", padding: "16px 24px", fontWeight: 600 };
@@ -32,7 +33,7 @@ function TextLink({ children }: { children: ReactNode }) {
   return <Link href="/markets" className="txt-link" style={{ font: "600 14.5px var(--font)", color: "var(--blue-hover)", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 4, whiteSpace: "nowrap" }}>{children} <Icon name="arrowRight" size={16} color="var(--blue-hover)" stroke={2.2} /></Link>;
 }
 
-function Hero() {
+function Hero({ tickers }: { tickers: any }) {
   const router = useRouter();
   const pf = 21154.13;
   const chart = series(131, 40, 0.07, pf).map((v, _i, a) => v * (pf / a[a.length - 1]));
@@ -77,7 +78,8 @@ function Hero() {
               <div style={{ margin: "18px -4px 0" }}><AreaChart data={chart} h={150} /></div>
               <div style={{ display: "flex", flexDirection: "column", gap: 2, marginTop: 14 }}>
                 {["BTC", "ETH", "SOL"].map((s, i) => {
-                  const c = COIN(s)!;
+                  const baseC = COIN(s)!;
+                  const c = tickers[s] ? { ...baseC, price: tickers[s].price, ch: tickers[s].ch } : baseC;
                   return (
                     <div key={s} style={{ display: "flex", alignItems: "center", gap: 12, padding: "9px 0", borderTop: i ? "1px solid var(--border-soft)" : "none" }}>
                       <CoinBadge sym={s} size={32} />
@@ -99,8 +101,11 @@ function Hero() {
   );
 }
 
-function FeaturedAssets() {
-  const baseFeat = ["BTC", "ETH", "SOL", "LINK", "USDC", "ADA", "XRP", "DOT"].map(s => COIN(s)).filter(Boolean) as NonNullable<ReturnType<typeof COIN>>[];
+function FeaturedAssets({ tickers }: { tickers: any }) {
+  const baseFeat = ["BTC", "ETH", "SOL", "LINK", "USDC", "ADA", "XRP", "DOT"].map(s => {
+    const baseC = COIN(s)!;
+    return tickers[s] ? { ...baseC, price: tickers[s].price, ch: tickers[s].ch } : baseC;
+  }).filter(Boolean);
   const feat = [...baseFeat, ...baseFeat, ...baseFeat];
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -221,7 +226,7 @@ function FeaturedAssets() {
   );
 }
 
-function MarketOverview() {
+function MarketOverview({ tickers }: { tickers: any }) {
   const router = useRouter();
   const stats = [
     { label: "Total market cap", val: "$2.07T", d: -2.03 },
@@ -229,7 +234,7 @@ function MarketOverview() {
     { label: "BTC dominance", val: "59.85%", d: -0.10 },
     { label: "Active assets", val: "17,458", d: 1.12 },
   ];
-  const rows = [...COINS].sort((a, b) => b.mcap - a.mcap).slice(0, 6);
+  const rows = [...COINS].map(c => tickers[c.sym] ? { ...c, price: tickers[c.sym].price, ch: tickers[c.sym].ch } : c).sort((a, b) => b.mcap - a.mcap).slice(0, 6);
   return (
     <section data-reveal="1" style={{ padding: "60px 0" }}>
       <Container>
@@ -264,7 +269,13 @@ function MarketOverview() {
                   <td style={tdR}><Delta v={c.ch} size={13.5} /></td>
                   <td style={{ ...tdR, font: "500 14px var(--mono)", color: "var(--text-2)" }}>{fCompact(c.mcap)}</td>
                   <td style={tdR}><div style={{ display: "flex", justifyContent: "flex-end" }}><Sparkline data={c.spark} up={c.ch >= 0} w={104} h={34} /></div></td>
-                  <td style={{ ...tdR, paddingRight: 24 }}><button onClick={() => router.push("/trade?sym=" + c.sym)} className="trade-btn">Trade</button></td>
+                  <td style={{ ...tdR, paddingRight: 24 }}>
+                    {c.sym === 'USDT' ? (
+                      <button disabled className="trade-btn" style={{ opacity: 0.3, cursor: "not-allowed" }}>Trade</button>
+                    ) : (
+                      <button onClick={() => router.push("/trade?sym=" + c.sym)} className="trade-btn">Trade</button>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -275,10 +286,10 @@ function MarketOverview() {
   );
 }
 
-function TopMovers() {
+function TopMovers({ tickers }: { tickers: any }) {
   const router = useRouter();
   const [tab, setTab] = useState("gainers");
-  const list = [...COINS].sort((a, b) => tab === "gainers" ? b.ch - a.ch : a.ch - b.ch).slice(0, 6);
+  const list = [...COINS].map(c => tickers[c.sym] ? { ...c, price: tickers[c.sym].price, ch: tickers[c.sym].ch } : c).sort((a, b) => tab === "gainers" ? b.ch - a.ch : a.ch - b.ch).slice(0, 6);
   return (
     <section data-reveal="1" style={{ padding: "60px 0" }}>
       <Container>
@@ -418,14 +429,15 @@ function CTA() {
 
 export function LandingPage() {
   useScrollReveal();
+  const { tickers } = useMarketStream();
   return (
     <div style={{ background: "var(--bg)", minHeight: "100vh" }}>
       <TopNav />
       <main>
-        <Hero />
-        <FeaturedAssets />
-        <MarketOverview />
-        <TopMovers />
+        <Hero tickers={tickers} />
+        <FeaturedAssets tickers={tickers} />
+        <MarketOverview tickers={tickers} />
+        <TopMovers tickers={tickers} />
         <PortfolioPreview />
         <Security />
         <CTA />

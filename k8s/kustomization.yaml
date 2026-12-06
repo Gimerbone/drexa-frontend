@@ -1,0 +1,18 @@
+# Frontend app on AKS. Applied by CI on every deploy.
+# It is exposed through the shared Ingress in drexa-backend/k8s/edge/
+# (one Traefik ingress serves api-drexa.tokodoni.com and drexa.tokodoni.com).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: drexa
+
+resources:
+  - namespace.yaml
+  - deployment.yaml
+  - service.yaml
+
+images:
+  # CI rewrites this with: kustomize edit set image drexa-frontend=<image>:<git-sha>
+  - name: drexa-frontend
+    newName: drexaacr3grtx.azurecr.io/frontend
+    newTag: az1
