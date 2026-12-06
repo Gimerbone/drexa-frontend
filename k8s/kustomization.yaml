@@ -15,4 +15,4 @@ images:
   # CI rewrites this with: kustomize edit set image drexa-frontend=<image>:<git-sha>
   - name: drexa-frontend
     newName: drexaacr3grtx.azurecr.io/frontend
-    newTag: az1
+    newTag: az2

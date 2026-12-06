@@ -102,10 +102,13 @@ function Hero({ tickers }: { tickers: any }) {
 }
 
 function FeaturedAssets({ tickers }: { tickers: any }) {
-  const baseFeat = ["BTC", "ETH", "SOL", "LINK", "USDC", "ADA", "XRP", "DOT"].map(s => {
-    const baseC = COIN(s)!;
-    return tickers[s] ? { ...baseC, price: tickers[s].price, ch: tickers[s].ch } : baseC;
-  }).filter(Boolean);
+  // COIN() is undefined for symbols missing from the coin table (e.g. USDC): skip those
+  // before merging live prices, or the merged row has a price but no sym/name.
+  const baseFeat = ["BTC", "ETH", "SOL", "LINK", "USDC", "ADA", "XRP", "DOT"].flatMap(s => {
+    const baseC = COIN(s);
+    if (!baseC) return [];
+    return [tickers[s] ? { ...baseC, price: tickers[s].price, ch: tickers[s].ch } : baseC];
+  });
   const feat = [...baseFeat, ...baseFeat, ...baseFeat];
 
   const scrollRef = useRef<HTMLDivElement>(null);

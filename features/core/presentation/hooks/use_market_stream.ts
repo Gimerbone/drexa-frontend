@@ -33,6 +33,15 @@ const tickerSubscribers = new Set<(tickers: Record<string, TickerData>) => void>
 const orderbookSubscribers = new Set<(obs: Record<string, OrderBook>) => void>();
 const statusSubscribers = new Set<(connected: boolean) => void>();
 
+// Tickers and books are keyed by base coin and hold USD(T) prices. Only *_USDT pairs
+// qualify: the backend also streams IDR tickers (BTC_IDR, USDC_IDR, …) for P2P, and
+// keying those by base coin would overwrite USD prices with rupiah prices and add coins
+// the UI has no metadata for.
+function usdBase(pair: string): string | null {
+  const [base, quote] = pair.split('_');
+  return base && quote === 'USDT' ? base : null;
+}
+
 function notifySubscribers() {
   tickerSubscribers.forEach((sub) => sub(sharedTickers));
   orderbookSubscribers.forEach((sub) => sub(sharedOrderbooks));
@@ -70,13 +79,10 @@ function connectWebSocket() {
   sharedWs.onmessage = (event) => {
     try {
       const data = JSON.parse(event.data);
-      if (data.type === 'orderbook' && data.pair) {
-        // Base coin = part before the first underscore. Do NOT use
-        // .replace('_USD', '') — for "BTC_USDT" that strips the inner "_USD"
-        // and yields "BTCT", so the book/ticker land under the wrong key and the
-        // page (which looks up by "BTC") shows nothing.
-        const sym = data.pair.split('_')[0];
-        
+      const sym = typeof data.pair === 'string' ? usdBase(data.pair) : null;
+      if (!sym) return;
+      if (data.type === 'orderbook') {
+
         sharedOrderbooks = {
           ...sharedOrderbooks,
           [sym]: { bids: data.bids || [], asks: data.asks || [] }
@@ -107,12 +113,7 @@ function connectWebSocket() {
           }
         }
         notifySubscribers();
-      } else if (data.type === 'ticker' && data.pair) {
-        // Base coin = part before the first underscore. Do NOT use
-        // .replace('_USD', '') — for "BTC_USDT" that strips the inner "_USD"
-        // and yields "BTCT", so the book/ticker land under the wrong key and the
-        // page (which looks up by "BTC") shows nothing.
-        const sym = data.pair.split('_')[0];
+      } else if (data.type === 'ticker') {
         const current = sharedTickers[sym];
         sharedTickers = {
           ...sharedTickers,

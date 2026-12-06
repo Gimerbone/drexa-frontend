@@ -134,7 +134,7 @@ export const COIN_STYLE: Record<string, { bg: string; glyph: string; fg: string 
   APT: { bg: "#06A77D", glyph: "A", fg: "#fff" },
 };
 export function CoinBadge({ sym, size = 40 }: { sym: string; size?: number }) {
-  const s = COIN_STYLE[sym] || { bg: "#1E2B44", glyph: sym[0], fg: "#fff" };
+  const s = COIN_STYLE[sym] || { bg: "#1E2B44", glyph: sym?.[0] ?? "?", fg: "#fff" };
   return (
     <span style={{ width: size, height: size, borderRadius: "50%", background: s.bg, color: s.fg,
       display: "inline-flex", alignItems: "center", justifyContent: "center", flex: "none", font: `700 ${size * 0.45}px var(--font)` }}>{s.glyph}</span>
